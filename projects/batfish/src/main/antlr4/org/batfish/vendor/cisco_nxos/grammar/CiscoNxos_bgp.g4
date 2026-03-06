@@ -544,6 +544,7 @@ rb_neighbor
     | prefix = ip_prefix
     | ip6 = ipv6_address
     | prefix6 = ipv6_prefix
+    | iface = interface_name
   )
   (
     REMOTE_AS
@@ -570,6 +571,7 @@ rb_no_neighbor
     | prefix = ip_prefix
     | ip6 = ipv6_address
     | prefix6 = ipv6_prefix
+    | iface = interface_name
   )
   (
     REMOTE_AS

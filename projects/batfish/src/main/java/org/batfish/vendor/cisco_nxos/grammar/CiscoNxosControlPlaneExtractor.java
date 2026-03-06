@@ -4100,6 +4100,17 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       Prefix6 prefix = toPrefix6(ctx.prefix6);
       _currentBgpVrfNeighbor = _currentBgpVrfConfiguration.getOrCreatePassiveNeighbor(prefix);
       neighborName = prefix.toString();
+    } else if (ctx.iface != null) {
+      Optional<String> ifaceNameOrError = toString(ctx, ctx.iface);
+      if (!ifaceNameOrError.isPresent()) {
+        // Invalid interface type — warning already issued; use throwaway to avoid NPE in rb_n_inner
+        _currentBgpVrfNeighbor = new BgpVrfNeighborConfiguration();
+        return;
+      }
+      String ifaceName = ifaceNameOrError.get();
+      _currentBgpVrfNeighbor =
+          _currentBgpVrfConfiguration.getOrCreateInterfaceNeighbor(ifaceName);
+      neighborName = ifaceName;
     } else {
       throw new BatfishException(
           "BGP neighbor IP definition not supported in line " + ctx.getText());
@@ -4153,6 +4164,14 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       if (!_currentBgpVrfConfiguration.removeNeighbor(ip)) {
         warn(ctx, String.format("Neighbor %s does not exist", ip));
       }
+    } else if (ctx.iface != null) {
+      toString(ctx, ctx.iface)
+          .ifPresent(
+              ifaceName -> {
+                if (!_currentBgpVrfConfiguration.removeInterfaceNeighbor(ifaceName)) {
+                  warn(ctx, String.format("Neighbor %s does not exist", ifaceName));
+                }
+              });
     } else {
       assert ctx.prefix6 != null;
       Prefix6 prefix = toPrefix6(ctx.prefix6);

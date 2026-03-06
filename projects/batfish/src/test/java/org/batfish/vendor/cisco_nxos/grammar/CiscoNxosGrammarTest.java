@@ -212,6 +212,7 @@ import org.batfish.datamodel.BddTestbed;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
+import org.batfish.datamodel.BgpUnnumberedPeerConfig;
 import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.Bgpv4Route;
@@ -762,6 +763,60 @@ public final class CiscoNxosGrammarTest {
     BgpActivePeerConfig explicit = bgp.getActiveNeighbors().get(Ip.parse("10.0.0.3"));
     assertThat(explicit, notNullValue());
     assertThat(explicit.getRemoteAsns(), equalTo(LongSpace.of(65001L)));
+  }
+
+  @Test
+  public void testBgpInterfaceNeighborExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_interface_neighbor");
+    BgpGlobalConfiguration bgp = vc.getBgpGlobalConfiguration();
+
+    // Template peer with remote-as external
+    BgpVrfNeighborConfiguration peer = bgp.getTemplatePeers().get("PEER-HOST");
+    assertThat(peer, notNullValue());
+    assertThat(peer.getRemoteAsType(), equalTo(BgpVrfNeighborConfiguration.RemoteAsType.EXTERNAL));
+
+    // Interface neighbors in default VRF
+    BgpVrfConfiguration defaultVrf = bgp.getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(defaultVrf.getInterfaceNeighbors(), hasKeys("Ethernet1/1", "Ethernet1/2.3000"));
+    assertThat(
+        defaultVrf.getInterfaceNeighbors().get("Ethernet1/1").getInheritPeer(),
+        equalTo("PEER-HOST"));
+    assertThat(
+        defaultVrf.getInterfaceNeighbors().get("Ethernet1/2.3000").getInheritPeer(),
+        equalTo("PEER-HOST"));
+
+    // Interface neighbor in non-default VRF
+    BgpVrfConfiguration vrf1 = bgp.getVrfs().get("VRF1");
+    assertThat(vrf1.getInterfaceNeighbors(), hasKeys("Ethernet1/3"));
+    assertThat(
+        vrf1.getInterfaceNeighbors().get("Ethernet1/3").getRemoteAsType(),
+        equalTo(BgpVrfNeighborConfiguration.RemoteAsType.EXTERNAL));
+  }
+
+  @Test
+  public void testBgpInterfaceNeighborConversion() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_interface_neighbor");
+    BgpProcess bgp = c.getDefaultVrf().getBgpProcess();
+    assertThat(bgp, notNullValue());
+
+    // Interface neighbors in default VRF
+    BgpUnnumberedPeerConfig eth1 = bgp.getInterfaceNeighbors().get("Ethernet1/1");
+    assertThat(eth1, notNullValue());
+    // remote-as external: all ASNs except local AS 65000
+    assertThat(eth1.getRemoteAsns().contains(65000L), equalTo(false));
+    assertThat(eth1.getRemoteAsns().contains(65001L), equalTo(true));
+
+    BgpUnnumberedPeerConfig eth2 = bgp.getInterfaceNeighbors().get("Ethernet1/2.3000");
+    assertThat(eth2, notNullValue());
+    assertThat(eth2.getRemoteAsns().contains(65000L), equalTo(false));
+
+    // Interface neighbor in VRF1
+    BgpProcess bgpVrf1 = c.getVrfs().get("VRF1").getBgpProcess();
+    assertThat(bgpVrf1, notNullValue());
+    BgpUnnumberedPeerConfig eth3 = bgpVrf1.getInterfaceNeighbors().get("Ethernet1/3");
+    assertThat(eth3, notNullValue());
+    assertThat(eth3.getRemoteAsns().contains(65000L), equalTo(false));
+    assertThat(eth3.getRemoteAsns().contains(65001L), equalTo(true));
   }
 
   @Test

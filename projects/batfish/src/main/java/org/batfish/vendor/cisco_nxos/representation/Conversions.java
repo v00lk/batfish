@@ -38,6 +38,7 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpPassivePeerConfig;
 import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
+import org.batfish.datamodel.BgpUnnumberedPeerConfig;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
@@ -273,6 +274,33 @@ public final class Conversions {
         attributeMap);
   }
 
+  static @Nonnull Map<String, BgpUnnumberedPeerConfig> getInterfaceNeighbors(
+      Configuration c,
+      CiscoNxosConfiguration vsConfig,
+      Vrf vrf,
+      BgpProcess proc,
+      BgpGlobalConfiguration bgpConfig,
+      BgpVrfConfiguration bgpVrf,
+      Warnings warnings) {
+    return bgpVrf.getInterfaceNeighbors().entrySet().stream()
+        .peek(e -> e.getValue().doInherit(bgpConfig, warnings))
+        .filter(e -> isActive(getTextDesc(e.getKey(), vrf), e.getValue(), warnings))
+        .collect(
+            ImmutableMap.toImmutableMap(
+                Entry::getKey,
+                e ->
+                    Conversions.toInterfaceBgpNeighbor(
+                        c,
+                        vsConfig,
+                        vrf,
+                        proc,
+                        e.getKey(),
+                        bgpConfig,
+                        bgpVrf,
+                        e.getValue(),
+                        warnings)));
+  }
+
   static @Nonnull Map<Ip, BgpActivePeerConfig> getNeighbors(
       Configuration c,
       CiscoNxosConfiguration vsConfig,
@@ -392,6 +420,89 @@ public final class Conversions {
       }
     }
     return asns;
+  }
+
+  // Link-local IP used as local address for BGP unnumbered peers.
+  private static final Ip BGP_UNNUMBERED_IP = Ip.parse("169.254.0.1");
+
+  private static @Nonnull BgpUnnumberedPeerConfig toInterfaceBgpNeighbor(
+      Configuration c,
+      CiscoNxosConfiguration vsConfig,
+      Vrf vrf,
+      BgpProcess proc,
+      String ifaceName,
+      BgpGlobalConfiguration bgpConfig,
+      BgpVrfConfiguration vrfConfig,
+      BgpVrfNeighborConfiguration neighbor,
+      Warnings warnings) {
+
+    long localAs;
+    if (neighbor.getLocalAs() != null) {
+      localAs = neighbor.getLocalAs();
+    } else if (vrfConfig.getLocalAs() != null) {
+      localAs = vrfConfig.getLocalAs();
+    } else {
+      localAs = bgpConfig.getLocalAs();
+    }
+
+    LongSpace remoteAsns;
+    if (neighbor.getRemoteAsType() != null) {
+      remoteAsns = neighbor.getRemoteAsLongSpace(localAs);
+    } else {
+      remoteAsns =
+          Optional.ofNullable(neighbor.getRemoteAs()).map(LongSpace::of).orElse(LongSpace.EMPTY);
+    }
+    if (remoteAsns.isEmpty()) {
+      warnings.redFlag("No remote-as configured for " + getTextDesc(ifaceName, vrf));
+    }
+
+    BgpUnnumberedPeerConfig.Builder newNeighborBuilder =
+        BgpUnnumberedPeerConfig.builder()
+            .setRemoteAsns(remoteAsns)
+            .setPeerInterface(ifaceName)
+            .setLocalIp(BGP_UNNUMBERED_IP);
+
+    if (!neighbor.isKnownEbgp(localAs)) {
+      newNeighborBuilder.setClusterId(
+          firstNonNull(vrfConfig.getClusterId(), proc.getRouterId()).asLong());
+    }
+
+    newNeighborBuilder.setDescription(neighbor.getDescription());
+    newNeighborBuilder.setEbgpMultihop(firstNonNull(neighbor.getEbgpMultihopTtl(), 0) > 1);
+    newNeighborBuilder.setEnforceFirstAs(bgpConfig.getEnforceFirstAs());
+
+    if (neighbor.getInheritPeer() != null) {
+      newNeighborBuilder.setGroup(neighbor.getInheritPeer());
+    }
+    newNeighborBuilder.setLocalAs(localAs);
+
+    @Nullable
+    BgpVrfNeighborAddressFamilyConfiguration naf4 = neighbor.getIpv4UnicastAddressFamily();
+    @Nullable BgpVrfIpv4AddressFamilyConfiguration af4 = vrfConfig.getIpv4UnicastAddressFamily();
+
+    if (naf4 != null) {
+      RoutingPolicy importPolicy =
+          createNeighborImportPolicy(
+              c, generatedBgpPeerImportPolicyName(vrf.getName(), ifaceName), naf4, warnings);
+
+      RoutingPolicy exportPolicy =
+          createExportPolicyFromStatements(
+              generatedBgpPeerExportPolicyName(vrf.getName(), ifaceName),
+              getExportStatementsForIpv4(c, naf4, neighbor, newNeighborBuilder, vrf.getName(), warnings),
+              c);
+
+      Ipv4UnicastAddressFamily.Builder ipv4FamilyBuilder =
+          Ipv4UnicastAddressFamily.builder()
+              .setAddressFamilyCapabilities(
+                  getAddressFamilyCapabilities(naf4, af4 != null && af4.getSuppressInactive()))
+              .setExportPolicy(exportPolicy.getName())
+              .setImportPolicy(importPolicy.getName())
+              .setRouteReflectorClient(firstNonNull(naf4.getRouteReflectorClient(), Boolean.FALSE));
+
+      newNeighborBuilder.setIpv4UnicastAddressFamily(ipv4FamilyBuilder.build());
+    }
+
+    return newNeighborBuilder.build();
   }
 
   private static @Nonnull BgpPeerConfig toBgpNeighbor(
@@ -1112,6 +1223,10 @@ public final class Conversions {
 
   private static String getTextDesc(Prefix prefix, Vrf v) {
     return String.format("BGP neighbor %s in vrf %s", prefix.toString(), v.getName());
+  }
+
+  private static String getTextDesc(String ifaceName, Vrf v) {
+    return String.format("BGP neighbor %s in vrf %s", ifaceName, v.getName());
   }
 
   private Conversions() {} // prevent instantiation of utility class.

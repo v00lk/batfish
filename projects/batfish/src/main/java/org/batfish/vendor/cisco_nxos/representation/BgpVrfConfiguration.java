@@ -28,6 +28,7 @@ public final class BgpVrfConfiguration implements Serializable {
     _maxAsLimit = null; // default no limit
     _neighbors = new HashMap<>(); // no neighbors by default.
     _neighbors6 = new HashMap<>(); // no neighbors by default.
+    _interfaceNeighbors = new HashMap<>(); // no neighbors by default.
     _passiveNeighbors = new HashMap<>(); // no neighbors by default.
     _passiveNeighbors6 = new HashMap<>(); // no neighbors by default.
     _routerId = null; // use device's default router id unless overridden.
@@ -79,6 +80,19 @@ public final class BgpVrfConfiguration implements Serializable {
 
   public BgpVrfNeighborConfiguration getOrCreatePassiveNeighbor(Prefix6 prefix) {
     return _passiveNeighbors6.computeIfAbsent(prefix, p -> new BgpVrfNeighborConfiguration());
+  }
+
+  public BgpVrfNeighborConfiguration getOrCreateInterfaceNeighbor(String ifaceName) {
+    return _interfaceNeighbors.computeIfAbsent(ifaceName, k -> new BgpVrfNeighborConfiguration());
+  }
+
+  public boolean removeInterfaceNeighbor(String ifaceName) {
+    return _interfaceNeighbors.remove(ifaceName) != null;
+  }
+
+  @VisibleForTesting // Interface neighbors not supported past extraction
+  public Map<String, BgpVrfNeighborConfiguration> getInterfaceNeighbors() {
+    return Collections.unmodifiableMap(_interfaceNeighbors);
   }
 
   public boolean removeNeighbor(Ip address) {
@@ -225,6 +239,7 @@ public final class BgpVrfConfiguration implements Serializable {
   private @Nullable Integer _maxAsLimit;
   private final Map<Ip, BgpVrfNeighborConfiguration> _neighbors;
   private final Map<Ip6, BgpVrfNeighborConfiguration> _neighbors6;
+  private final Map<String, BgpVrfNeighborConfiguration> _interfaceNeighbors;
   private final Map<Prefix, BgpVrfNeighborConfiguration> _passiveNeighbors;
   private final Map<Prefix6, BgpVrfNeighborConfiguration> _passiveNeighbors6;
   private @Nullable Ip _routerId;

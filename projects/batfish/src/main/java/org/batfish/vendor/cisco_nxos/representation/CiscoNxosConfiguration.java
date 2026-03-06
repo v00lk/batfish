@@ -90,6 +90,7 @@ import org.batfish.datamodel.AsPathAccessListLine;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpPassivePeerConfig;
 import org.batfish.datamodel.BgpProcess;
+import org.batfish.datamodel.BgpUnnumberedPeerConfig;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
@@ -676,6 +677,11 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         Conversions.getPassiveNeighbors(
             c, this, v, newBgpProcess, nxBgpGlobal, nxBgpVrf, nveIp, _w);
     newBgpProcess.setPassiveNeighbors(ImmutableSortedMap.copyOf(passiveNeighbors));
+
+    // Process interface (unnumbered) neighbors
+    Map<String, BgpUnnumberedPeerConfig> interfaceNeighbors =
+        Conversions.getInterfaceNeighbors(c, this, v, newBgpProcess, nxBgpGlobal, nxBgpVrf, _w);
+    newBgpProcess.setInterfaceNeighbors(ImmutableSortedMap.copyOf(interfaceNeighbors));
 
     v.setBgpProcess(newBgpProcess);
   }

@@ -1,0 +1,29 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_interface_neighbor
+feature bgp
+!
+vrf context VRF1
+!
+interface Ethernet1/1
+!
+interface Ethernet1/2.3000
+!
+interface Ethernet1/3
+  vrf member VRF1
+!
+router bgp 65000
+  router-id 1.2.3.4
+  template peer PEER-HOST
+    remote-as external
+    timers 3 9
+    address-family ipv4 unicast
+      route-map RM_HOST_OUT out
+  neighbor Ethernet1/1
+    inherit peer PEER-HOST
+  neighbor Ethernet1/2.3000
+    inherit peer PEER-HOST
+  vrf VRF1
+    neighbor Ethernet1/3
+      inherit peer PEER-HOST
+      remote-as external
