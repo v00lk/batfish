@@ -14,6 +14,16 @@ import org.batfish.common.Warnings;
  */
 public class BgpVrfNeighborConfiguration implements Serializable {
 
+  /** The type of remote AS configured for this neighbor. */
+  public enum RemoteAsType {
+    /** An explicit numeric AS number. */
+    EXPLICIT,
+    /** Any AS other than the local AS (eBGP unnumbered). */
+    EXTERNAL,
+    /** The same AS as the local AS (iBGP unnumbered). */
+    INTERNAL,
+  }
+
   /**
    * Determines whether to remote private AS numbers from AS paths ({@link #ALL}) or replace them
    * with the local AS number ({@link #REPLACE_AS}).
@@ -88,6 +98,14 @@ public class BgpVrfNeighborConfiguration implements Serializable {
     _remoteAs = remoteAs;
   }
 
+  public @Nullable RemoteAsType getRemoteAsType() {
+    return _remoteAsType;
+  }
+
+  public void setRemoteAsType(@Nullable RemoteAsType remoteAsType) {
+    _remoteAsType = remoteAsType;
+  }
+
   public @Nullable String getRemoteAsRouteMap() {
     return _remoteAsRouteMap;
   }
@@ -127,6 +145,7 @@ public class BgpVrfNeighborConfiguration implements Serializable {
   private @Nullable String _inheritPeerSession;
   private @Nullable Long _localAs;
   private @Nullable Long _remoteAs;
+  private @Nullable RemoteAsType _remoteAsType;
   private @Nullable String _remoteAsRouteMap;
   private @Nullable RemovePrivateAsMode _removePrivateAs;
   private @Nullable Boolean _shutdown;
@@ -146,6 +165,9 @@ public class BgpVrfNeighborConfiguration implements Serializable {
     }
     if (_remoteAs == null) {
       _remoteAs = peer._remoteAs;
+    }
+    if (_remoteAsType == null) {
+      _remoteAsType = peer._remoteAsType;
     }
     if (_remoteAsRouteMap == null) {
       _remoteAsRouteMap = peer._remoteAsRouteMap;

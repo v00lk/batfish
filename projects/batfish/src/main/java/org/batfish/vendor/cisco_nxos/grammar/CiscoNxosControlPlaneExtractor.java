@@ -766,6 +766,7 @@ import org.batfish.vendor.cisco_nxos.representation.BgpVrfL2VpnEvpnAddressFamily
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfL2VpnEvpnAddressFamilyConfiguration.RetainRouteType;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfNeighborAddressFamilyConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfNeighborConfiguration;
+import org.batfish.vendor.cisco_nxos.representation.BgpVrfNeighborConfiguration.RemoteAsType;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfNeighborConfiguration.RemovePrivateAsMode;
 import org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.CiscoNxosInterfaceType;
@@ -4402,8 +4403,14 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
 
   @Override
   public void exitRb_n_remote_as(Rb_n_remote_asContext ctx) {
-    long asn = toLong(ctx.bgp_asn());
-    _currentBgpVrfNeighbor.setRemoteAs(asn);
+    if (ctx.EXTERNAL() != null) {
+      _currentBgpVrfNeighbor.setRemoteAsType(RemoteAsType.EXTERNAL);
+    } else if (ctx.INTERNAL() != null) {
+      _currentBgpVrfNeighbor.setRemoteAsType(RemoteAsType.INTERNAL);
+    } else {
+      assert ctx.bgp_asn() != null;
+      _currentBgpVrfNeighbor.setRemoteAs(toLong(ctx.bgp_asn()));
+    }
   }
 
   @Override

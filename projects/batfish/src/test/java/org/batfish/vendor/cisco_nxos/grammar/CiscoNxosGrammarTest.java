@@ -707,6 +707,41 @@ public final class CiscoNxosGrammarTest {
   }
 
   @Test
+  public void testBgpRemoteAsTypeExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_remote_as_type");
+    BgpGlobalConfiguration bgp = vc.getBgpGlobalConfiguration();
+
+    // Template peers
+    BgpVrfNeighborConfiguration peerExternal = bgp.getTemplatePeers().get("PEER-EXTERNAL");
+    assertThat(peerExternal, notNullValue());
+    assertThat(peerExternal.getRemoteAsType(), equalTo(BgpVrfNeighborConfiguration.RemoteAsType.EXTERNAL));
+    assertThat(peerExternal.getRemoteAs(), equalTo(null));
+
+    BgpVrfNeighborConfiguration peerInternal = bgp.getTemplatePeers().get("PEER-INTERNAL");
+    assertThat(peerInternal, notNullValue());
+    assertThat(peerInternal.getRemoteAsType(), equalTo(BgpVrfNeighborConfiguration.RemoteAsType.INTERNAL));
+    assertThat(peerInternal.getRemoteAs(), equalTo(null));
+
+    // Direct neighbors in default VRF
+    BgpVrfConfiguration defaultVrf = bgp.getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(
+        defaultVrf.getNeighbors().get(Ip.parse("10.0.0.1")).getRemoteAsType(),
+        equalTo(BgpVrfNeighborConfiguration.RemoteAsType.EXTERNAL));
+    assertThat(
+        defaultVrf.getNeighbors().get(Ip.parse("10.0.0.2")).getRemoteAsType(),
+        equalTo(BgpVrfNeighborConfiguration.RemoteAsType.INTERNAL));
+    assertThat(
+        defaultVrf.getNeighbors().get(Ip.parse("10.0.0.3")).getRemoteAsType(), equalTo(null));
+    assertThat(defaultVrf.getNeighbors().get(Ip.parse("10.0.0.3")).getRemoteAs(), equalTo(65001L));
+
+    // Neighbor in non-default VRF
+    BgpVrfConfiguration vrf1 = bgp.getVrfs().get("VRF1");
+    assertThat(
+        vrf1.getNeighbors().get(Ip.parse("10.1.0.1")).getRemoteAsType(),
+        equalTo(BgpVrfNeighborConfiguration.RemoteAsType.EXTERNAL));
+  }
+
+  @Test
   public void testClassMapParsing() {
     // TODO: make into an extraction test
     assertThat(parseVendorConfig("nxos_class_map"), notNullValue());

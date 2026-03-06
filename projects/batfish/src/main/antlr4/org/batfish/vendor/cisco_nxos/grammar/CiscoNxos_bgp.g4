@@ -984,7 +984,12 @@ rb_n_password
 
 rb_n_remote_as
 :
-  REMOTE_AS asn = bgp_asn NEWLINE
+  REMOTE_AS
+  (
+    asn = bgp_asn
+    | EXTERNAL
+    | INTERNAL
+  ) NEWLINE
 ;
 
 rb_n_remove_private_as

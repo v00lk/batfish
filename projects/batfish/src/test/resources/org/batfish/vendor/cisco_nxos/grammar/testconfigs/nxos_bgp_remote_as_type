@@ -1,0 +1,25 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_remote_as_type
+feature bgp
+!
+router bgp 65000
+  router-id 1.2.3.4
+  template peer PEER-EXTERNAL
+    remote-as external
+    timers 3 9
+    address-family ipv4 unicast
+      route-map RM_OUT out
+  template peer PEER-INTERNAL
+    remote-as internal
+  neighbor 10.0.0.1
+    remote-as external
+    inherit peer PEER-EXTERNAL
+  neighbor 10.0.0.2
+    remote-as internal
+    inherit peer PEER-INTERNAL
+  neighbor 10.0.0.3
+    remote-as 65001
+  vrf VRF1
+    neighbor 10.1.0.1
+      remote-as external
