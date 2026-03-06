@@ -407,10 +407,21 @@ public final class Conversions {
       @Nullable Ip nveIp,
       Warnings warnings) {
 
+    long localAs;
+    if (neighbor.getLocalAs() != null) {
+      localAs = neighbor.getLocalAs();
+    } else if (vrfConfig.getLocalAs() != null) {
+      localAs = vrfConfig.getLocalAs();
+    } else {
+      localAs = bgpConfig.getLocalAs();
+    }
+
     BgpPeerConfig.Builder<?, ?> newNeighborBuilder;
     if (dynamic) {
       LongSpace remoteAsns;
-      if (neighbor.getRemoteAs() != null) {
+      if (neighbor.getRemoteAsType() != null) {
+        remoteAsns = neighbor.getRemoteAsLongSpace(localAs);
+      } else if (neighbor.getRemoteAs() != null) {
         remoteAsns = LongSpace.of(neighbor.getRemoteAs());
       } else {
         remoteAsns =
@@ -425,21 +436,26 @@ public final class Conversions {
       newNeighborBuilder =
           BgpPassivePeerConfig.builder().setRemoteAsns(remoteAsns).setPeerPrefix(prefix);
     } else {
-      newNeighborBuilder =
-          BgpActivePeerConfig.builder()
-              .setRemoteAsns(
-                  Optional.ofNullable(neighbor.getRemoteAs())
-                      .map(LongSpace::of)
-                      .orElse(LongSpace.EMPTY))
-              .setPeerAddress(prefix.getStartIp());
-      // No remote AS set.
-      if (neighbor.getRemoteAs() == null) {
+      LongSpace remoteAsns;
+      if (neighbor.getRemoteAsType() != null) {
+        remoteAsns = neighbor.getRemoteAsLongSpace(localAs);
+      } else {
+        remoteAsns =
+            Optional.ofNullable(neighbor.getRemoteAs()).map(LongSpace::of).orElse(LongSpace.EMPTY);
+      }
+      if (remoteAsns.isEmpty()) {
         warnings.redFlag("No remote-as configured for " + getTextDesc(prefix.getStartIp(), vrf));
       }
+      newNeighborBuilder =
+          BgpActivePeerConfig.builder()
+              .setRemoteAsns(remoteAsns)
+              .setPeerAddress(prefix.getStartIp());
     }
 
-    newNeighborBuilder.setClusterId(
-        firstNonNull(vrfConfig.getClusterId(), proc.getRouterId()).asLong());
+    if (!neighbor.isKnownEbgp(localAs)) {
+      newNeighborBuilder.setClusterId(
+          firstNonNull(vrfConfig.getClusterId(), proc.getRouterId()).asLong());
+    }
 
     newNeighborBuilder.setDescription(neighbor.getDescription());
 
@@ -449,14 +465,6 @@ public final class Conversions {
 
     if (neighbor.getInheritPeer() != null) {
       newNeighborBuilder.setGroup(neighbor.getInheritPeer());
-    }
-    long localAs;
-    if (neighbor.getLocalAs() != null) {
-      localAs = neighbor.getLocalAs();
-    } else if (vrfConfig.getLocalAs() != null) {
-      localAs = vrfConfig.getLocalAs();
-    } else {
-      localAs = bgpConfig.getLocalAs();
     }
     newNeighborBuilder.setLocalAs(localAs);
 

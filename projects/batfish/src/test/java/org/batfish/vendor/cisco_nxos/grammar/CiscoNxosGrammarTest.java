@@ -742,6 +742,29 @@ public final class CiscoNxosGrammarTest {
   }
 
   @Test
+  public void testBgpRemoteAsTypeConversion() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_remote_as_type");
+    BgpProcess bgp = c.getDefaultVrf().getBgpProcess();
+    assertThat(bgp, notNullValue());
+
+    // remote-as external: all ASNs except local AS 65000
+    BgpActivePeerConfig external = bgp.getActiveNeighbors().get(Ip.parse("10.0.0.1"));
+    assertThat(external, notNullValue());
+    assertThat(external.getRemoteAsns().contains(65000L), equalTo(false));
+    assertThat(external.getRemoteAsns().contains(65001L), equalTo(true));
+
+    // remote-as internal: only local AS 65000
+    BgpActivePeerConfig internal = bgp.getActiveNeighbors().get(Ip.parse("10.0.0.2"));
+    assertThat(internal, notNullValue());
+    assertThat(internal.getRemoteAsns(), equalTo(LongSpace.of(65000L)));
+
+    // remote-as 65001: explicit numeric
+    BgpActivePeerConfig explicit = bgp.getActiveNeighbors().get(Ip.parse("10.0.0.3"));
+    assertThat(explicit, notNullValue());
+    assertThat(explicit.getRemoteAsns(), equalTo(LongSpace.of(65001L)));
+  }
+
+  @Test
   public void testClassMapParsing() {
     // TODO: make into an extraction test
     assertThat(parseVendorConfig("nxos_class_map"), notNullValue());

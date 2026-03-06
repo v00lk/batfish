@@ -3,8 +3,11 @@ package org.batfish.vendor.cisco_nxos.representation;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
+import org.batfish.datamodel.BgpPeerConfig;
+import org.batfish.datamodel.LongSpace;
 
 /**
  * Represents the BGP configuration for a single neighbor at the VRF level.
@@ -104,6 +107,33 @@ public class BgpVrfNeighborConfiguration implements Serializable {
 
   public void setRemoteAsType(@Nullable RemoteAsType remoteAsType) {
     _remoteAsType = remoteAsType;
+  }
+
+  /**
+   * Returns the set of valid remote AS numbers for this neighbor given {@code localAs}, or {@link
+   * LongSpace#EMPTY} if the remote AS cannot be determined.
+   */
+  public @Nonnull LongSpace getRemoteAsLongSpace(long localAs) {
+    if (_remoteAsType == RemoteAsType.EXTERNAL) {
+      return BgpPeerConfig.ALL_AS_NUMBERS.difference(LongSpace.of(localAs));
+    } else if (_remoteAsType == RemoteAsType.INTERNAL) {
+      return LongSpace.of(localAs);
+    } else if (_remoteAs != null) {
+      return LongSpace.of(_remoteAs);
+    }
+    return LongSpace.EMPTY;
+  }
+
+  /** Returns {@code true} if this neighbor is known to be an eBGP peer given {@code localAs}. */
+  public boolean isKnownEbgp(long localAs) {
+    return _remoteAsType == RemoteAsType.EXTERNAL
+        || (_remoteAsType == null && _remoteAs != null && !_remoteAs.equals(localAs));
+  }
+
+  /** Returns {@code true} if this neighbor is known to be an iBGP peer given {@code localAs}. */
+  public boolean isKnownIbgp(long localAs) {
+    return _remoteAsType == RemoteAsType.INTERNAL
+        || (_remoteAsType == null && _remoteAs != null && _remoteAs.equals(localAs));
   }
 
   public @Nullable String getRemoteAsRouteMap() {
