@@ -12,6 +12,7 @@ router bgp 65000
       route-map RM_OUT out
   template peer PEER-INTERNAL
     remote-as internal
+    address-family ipv4 unicast
   neighbor 10.0.0.1
     remote-as external
     inherit peer PEER-EXTERNAL
@@ -20,6 +21,8 @@ router bgp 65000
     inherit peer PEER-INTERNAL
   neighbor 10.0.0.3
     remote-as 65001
+    address-family ipv4 unicast
   vrf VRF1
     neighbor 10.1.0.1
       remote-as external
+      address-family ipv4 unicast
