@@ -119400,7 +119400,6 @@
                 "1.1.1.1" : {
                   "class" : "org.batfish.datamodel.BgpActivePeerConfig",
                   "checkLocalIpOnAccept" : true,
-                  "clusterId" : 0,
                   "defaultMetric" : 0,
                   "ebgpMultihop" : false,
                   "enforceFirstAs" : true,

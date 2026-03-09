@@ -291,7 +291,6 @@ public final class Conversions {
                 e ->
                     Conversions.toInterfaceBgpNeighbor(
                         c,
-                        vsConfig,
                         vrf,
                         proc,
                         e.getKey(),
@@ -427,7 +426,6 @@ public final class Conversions {
 
   private static @Nonnull BgpUnnumberedPeerConfig toInterfaceBgpNeighbor(
       Configuration c,
-      CiscoNxosConfiguration vsConfig,
       Vrf vrf,
       BgpProcess proc,
       String ifaceName,
